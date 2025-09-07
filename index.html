@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Notepad — JS Properties</title>
+  <style>
+    :root{
+      --bg: #0b0c10;
+      --card: #111318;
+      --muted: #9aa3af;
+      --text: #e5e7eb;
+      --accent: #60a5fa;
+      --border: #1f2430;
+      --focus: #93c5fd;
+    }
+    [data-theme="light"]{
+      --bg: #f6f7fb;
+      --card: #ffffff;
+      --muted: #6b7280;
+      --text: #0f172a;
+      --accent: #2563eb;
+      --border: #e5e7eb;
+      --focus: #93c5fd;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font: 14px/1.35 system-ui, -apple-system, Segoe UI, Roboto, Arial, Noto Sans, "Apple Color Emoji", "Segoe UI Emoji";
+      background: var(--bg); color: var(--text);
+    }
+    .app{
+      display:grid; grid-template-rows: auto 1fr; height:100%;
+    }
+    header{
+      display:flex; align-items:center; gap:.75rem; padding: .75rem 1rem; border-bottom:1px solid var(--border); background:var(--card);
+      position:sticky; top:0; z-index:10;
+    }
+    .title{
+      flex:1; min-width: 140px; background: transparent; color: var(--text); border:1px solid var(--border);
+      border-radius: .75rem; padding:.6rem .8rem; outline:none;
+    }
+    .title:focus{ box-shadow: 0 0 0 3px var(--focus); border-color: var(--focus); }
+    .btn{
+      appearance:none; border:1px solid var(--border); background:var(--card); color:var(--text);
+      border-radius:.75rem; padding:.55rem .8rem; cursor:pointer;
+    }
+    .btn:hover{ border-color: var(--accent) }
+    .btn-primary{ background: var(--accent); color: #fff; border-color: var(--accent) }
+    .layout{ display:grid; grid-template-columns: 1fr 300px; gap: .75rem; padding: .75rem; height: calc(100vh - 58px); }
+    .editorWrap{ background: var(--card); border:1px solid var(--border); border-radius: .9rem; height:100%; display:flex; flex-direction:column; }
+    .toolbar{ display:flex; gap:.5rem; border-bottom:1px dashed var(--border); padding:.5rem; flex-wrap: wrap; align-items:center;}
+    .toolbar .chip{ border:1px solid var(--border); border-radius: 999px; padding:.3rem .6rem; font-size:12px; color:var(--muted);}
+    textarea{
+      flex:1; width:100%; border:0; resize:none; padding: 1rem; outline:none; background:transparent; color: var(--text);
+      font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+    .side{
+      background: var(--card); border:1px solid var(--border); border-radius:.9rem; padding: .9rem; overflow:auto;
+    }
+    .side h3{ margin:.2rem 0 .8rem 0; font-size: .95rem; color: var(--muted); }
+    .props{ display:grid; grid-template-columns: 1fr 1fr; gap:.5rem .75rem; }
+    .props .k{ color: var(--muted) }
+    .props .v{ font-variant-numeric: tabular-nums }
+    .row{ display:flex; gap:.5rem; align-items:center; }
+    .divider{ height:1px; background:var(--border); margin:.8rem 0; }
+    .toggle{ display:inline-flex; align-items:center; gap:.35rem; cursor:pointer;}
+    .toggle input{ accent-color: var(--accent); }
+    .hidden{ display:none; }
+    .toast{ position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); background: var(--card); color: var(--text); border:1px solid var(--border); padding:.6rem .8rem; border-radius:.75rem; box-shadow: 0 6px 24px rgba(0,0,0,.2); opacity:0; pointer-events:none; transition: opacity .2s ease, transform .2s ease; }
+    .toast.show{ opacity:1; transform: translateX(-50%) translateY(-4px); }
+    .kbd{ font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; border:1px solid var(--border); padding:.05rem .3rem; border-radius:.35rem; font-size:.85em; color:var(--muted);}
+    .footer-hint{ font-size:12px; color: var(--muted); text-align:center; padding:.35rem 0 .2rem; }
+    @media (max-width: 860px){
+      .layout{ grid-template-columns: 1fr; height:auto; }
+      .side{ order:-1; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <input id="title" class="title" placeholder="Untitled note" />
+      <button class="btn" id="newBtn" title="New note (Ctrl+N)">New</button>
+      <button class="btn" id="importBtn" title="Open .txt (Ctrl+O)">Open</button>
+      <button class="btn btn-primary" id="saveBtn" title="Save (Ctrl+S)">Save</button>
+      <button class="btn" id="downloadBtn" title="Download .txt">Download</button>
+      <button class="btn" id="themeBtn" title="Toggle theme (Ctrl+J)">Theme</button>
+    </header>
+
+    <div class="layout">
+      <section class="editorWrap">
+        <div class="toolbar">
+          <span class="chip">Chars: <strong id="charCount">0</strong></span>
+          <span class="chip">Words: <strong id="wordCount">0</strong></span>
+          <span class="chip">Lines: <strong id="lineCount">1</strong></span>
+          <span class="chip">Selected: <strong id="selCount">0</strong></span>
+          <span class="chip">Cursor: <strong id="cursorPos">1:1</strong></span>
+          <span class="chip">Last saved: <strong id="lastSaved">—</strong></span>
+        </div>
+        <textarea id="editor" placeholder="Start typing…"></textarea>
+        <div class="footer-hint">Shortcuts: <span class="kbd">Ctrl/⌘+S</span> save · <span class="kbd">Ctrl/⌘+N</span> new · <span class="kbd">Ctrl/⌘+O</span> open · <span class="kbd">Ctrl/⌘+J</span> theme</div>
+      </section>
+
+      <aside class="side">
+        <h3>Note Properties</h3>
+        <div class="props">
+          <div class="k">Title</div><div class="v" id="pTitle">Untitled note</div>
+          <div class="k">Created</div><div class="v" id="pCreated">—</div>
+          <div class="k">Updated</div><div class="v" id="pUpdated">—</div>
+          <div class="k">Approx. size</div><div class="v" id="pSize">0 bytes</div>
+          <div class="k">Words</div><div class="v" id="pWords">0</div>
+          <div class="k">Characters</div><div class="v" id="pChars">0</div>
+          <div class="k">Lines</div><div class="v" id="pLines">1</div>
+        </div>
+        <div class="divider"></div>
+        <label class="toggle"><input type="checkbox" id="autoSaveChk" checked /> Enable autosave</label>
+      </aside>
+    </div>
+  </div>
+
+  <input id="fileInput" type="file" accept=".txt,.md,.text" class="hidden" />
+  <div id="toast" class="toast" role="status" aria-live="polite">Saved</div>
+
+<script>
+(function(){
+  const $ = sel => document.querySelector(sel);
+  const titleEl = $('#title');
+  const editor = $('#editor');
+  const lastSavedEl = $('#lastSaved');
+  const p = {
+    title: $('#pTitle'), created: $('#pCreated'), updated: $('#pUpdated'), size: $('#pSize'),
+    words: $('#pWords'), chars: $('#pChars'), lines: $('#pLines')
+  };
+  const counts = {
+    chars: $('#charCount'), words: $('#wordCount'), lines: $('#lineCount'), sel: $('#selCount'), cursor: $('#cursorPos')
+  };
+  const autoSaveChk = $('#autoSaveChk');
+  const fileInput = $('#fileInput');
+  const toast = $('#toast');
+  const themeBtn = $('#themeBtn');
+  const newBtn = $('#newBtn');
+  const openBtn = $('#importBtn');
+  const saveBtn = $('#saveBtn');
+  const downloadBtn = $('#downloadBtn');
+
+  let note = {
+    id: crypto.randomUUID(),
+    title: '',
+    content: '',
+    createdAt: new Date().toISOString(),
+    updatedAt: null
+  };
+
+  // Theme
+  const THEME_KEY = 'notepad.theme';
+  const savedTheme = localStorage.getItem(THEME_KEY);
+  if(savedTheme){ document.documentElement.setAttribute('data-theme', savedTheme); }
+  themeBtn.addEventListener('click', toggleTheme);
+  function toggleTheme(){
+    const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', cur);
+    localStorage.setItem(THEME_KEY, cur);
+  }
+
+  // Persistence
+  const KEY_PREFIX = 'notepad.note.';
+  function storageKey(id){ return KEY_PREFIX + id; }
+
+  function saveNote(manual=false){
+    note.title = titleEl.value.trim();
+    note.content = editor.value;
+    note.updatedAt = new Date().toISOString();
+    localStorage.setItem(storageKey(note.id), JSON.stringify(note));
+    updateMeta();
+    if(manual) showToast('Saved');
+  }
+
+  function loadNote(obj){
+    note = obj;
+    titleEl.value = obj.title || '';
+    editor.value = obj.content || '';
+    lastSavedEl.textContent = obj.updatedAt ? fmtDate(obj.updatedAt) : '—';
+    updateCounts();
+    updateMeta();
+  }
+
+  function newNote(){
+    note = { id: crypto.randomUUID(), title:'', content:'', createdAt: new Date().toISOString(), updatedAt: null };
+    titleEl.value = '';
+    editor.value = '';
+    updateCounts();
+    updateMeta();
+    showToast('New note');
+    editor.focus();
+  }
+
+  // Helpers
+  function fmtDate(iso){
+    try{ return new Date(iso).toLocaleString(); }catch(e){ return '—'; }
+  }
+  function byteSize(str){ return new Blob([str]).size; }
+  function plural(n, s){ return n + ' ' + s + (n===1?'':'s'); }
+
+  function updateCounts(){
+    const text = editor.value;
+    const chars = text.length;
+    const words = (text.match(/[A-Za-zÀ-ÖØ-öø-ÿ0-9_]+(?:'[A-Za-z]+)?/g) || []).length;
+    const lines = text.split(/\n/).length;
+    const sel = editor.selectionEnd - editor.selectionStart;
+    const {row, col} = caretRowCol(editor);
+    counts.chars.textContent = chars;
+    counts.words.textContent = words;
+    counts.lines.textContent = lines;
+    counts.sel.textContent = sel;
+    counts.cursor.textContent = `${row}:${col}`;
+
+    p.words.textContent = words;
+    p.chars.textContent = chars;
+    p.lines.textContent = lines;
+    p.size.textContent = humanSize(byteSize(text));
+  }
+
+  function caretRowCol(textarea){
+    const pos = textarea.selectionStart || 0;
+    const upTo = textarea.value.substring(0, pos);
+    const rows = upTo.split(/\n/);
+    const row = rows.length; // 1-based
+    const col = rows[rows.length-1].length + 1; // 1-based
+    return {row, col};
+  }
+
+  function updateMeta(){
+    p.title.textContent = titleEl.value.trim() || 'Untitled note';
+    p.created.textContent = fmtDate(note.createdAt);
+    p.updated.textContent = note.updatedAt ? fmtDate(note.updatedAt) : '—';
+    lastSavedEl.textContent = note.updatedAt ? fmtDate(note.updatedAt) : '—';
+  }
+
+  function debounce(fn, wait=400){
+    let t; return function(...args){ clearTimeout(t); t = setTimeout(()=>fn.apply(this,args), wait); };
+  }
+
+  function showToast(msg){
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(()=> toast.classList.remove('show'), 1200);
+  }
+
+  function humanSize(bytes){
+    if(bytes < 1024) return bytes + ' bytes';
+    const units = ['KB','MB','GB'];
+    let i= -1; do{ bytes = bytes/1024; i++; }while(bytes >= 1024 && i < units.length-1);
+    return bytes.toFixed(2) + ' ' + units[i];
+  }
+
+  // File import/export
+  openBtn.addEventListener('click', ()=> fileInput.click());
+  fileInput.addEventListener('change', async (e)=>{
+    const file = e.target.files[0]; if(!file) return;
+    const text = await file.text();
+    newNote();
+    titleEl.value = file.name.replace(/\.(txt|md|text)$/i, '');
+    editor.value = text; updateCounts(); saveNote();
+    showToast('Opened "' + file.name + '"');
+    fileInput.value = '';
+  });
+
+  downloadBtn.addEventListener('click', ()=>{
+    const name = (titleEl.value.trim() || 'Untitled') + '.txt';
+    const blob = new Blob([editor.value], {type:'text/plain'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = name; a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  saveBtn.addEventListener('click', ()=> saveNote(true));
+
+  // Autosave
+  const autoSave = debounce(()=>{ if(autoSaveChk.checked) saveNote(false); }, 700);
+  editor.addEventListener('input', ()=>{ updateCounts(); autoSave(); });
+  titleEl.addEventListener('input', ()=>{ p.title.textContent = titleEl.value.trim() || 'Untitled note'; autoSave(); });
+
+  // Cursor/selection updates
+  ['keyup','click','selectionchange'].forEach(evt=> editor.addEventListener(evt, updateCounts));
+
+  // New note
+  newBtn.addEventListener('click', newNote);
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', (e)=>{
+    const mod = e.metaKey || e.ctrlKey;
+    if(mod && e.key.toLowerCase()==='s'){ e.preventDefault(); saveNote(true); }
+    if(mod && e.key.toLowerCase()==='n'){ e.preventDefault(); newNote(); }
+    if(mod && e.key.toLowerCase()==='o'){ e.preventDefault(); openBtn.click(); }
+    if(mod && e.key.toLowerCase()==='j'){ e.preventDefault(); toggleTheme(); }
+  });
+
+  // Initialize
+  newNote();
+  updateCounts();
+  editor.focus();
+})();
+</script>
+</body>
+</html>
